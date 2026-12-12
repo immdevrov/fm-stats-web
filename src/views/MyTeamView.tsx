@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SearchableSelect } from "../components/SearchableSelect";
 import { SquadTable } from "../components/SquadTable";
 import { SquadPlanner } from "../components/planner/SquadPlanner";
+import { TeamCharts } from "../components/team-charts/TeamCharts";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useMyTeam } from "../contexts/MyTeamContext";
 import { useRoster, useSnapshots } from "../contexts/SnapshotContext";
@@ -12,11 +13,25 @@ import { markedSquad, type MarkedSquad } from "../utils/squad";
 import { RosterErrorNotice } from "../components/RosterErrorNotice";
 import { LoadErrorNotice } from "../components/LoadErrorNotice";
 
+type MyTeamTab = "squad" | "planner" | "charts";
+
+const TAB_PATHS: Record<MyTeamTab, string> = {
+  squad: "/my-team",
+  planner: "/my-team/planner",
+  charts: "/my-team/charts",
+};
+
+function tabOf(pathname: string): MyTeamTab {
+  if (pathname === TAB_PATHS.planner) return "planner";
+  if (pathname === TAB_PATHS.charts) return "charts";
+  return "squad";
+}
+
 export function MyTeamView() {
   const { myClub, isLoaded, loadError, setMyClub, clearMyClub } = useMyTeam();
   const location = useLocation();
   const navigate = useNavigate();
-  const isPlanner = location.pathname === "/my-team/planner";
+  const tab = tabOf(location.pathname);
   useDocumentTitle(myClub ? `My Team: ${myClub}` : "My Team");
 
   const [isPicking, setIsPicking] = useState(false);
@@ -123,7 +138,7 @@ export function MyTeamView() {
 
   return (
     <Box minH="100vh" p={8}>
-      <Container maxW={isPlanner ? "full" : "7xl"}>
+      <Container maxW={tab === "squad" ? "7xl" : "full"}>
         <VStack gap={6} align="stretch">
           <HStack justify="space-between" align="center" flexWrap="wrap" gap={4}>
             <HStack gap={3} align="baseline">
@@ -144,14 +159,13 @@ export function MyTeamView() {
           </HStack>
 
           <Tabs.Root
-            value={isPlanner ? "planner" : "squad"}
-            onValueChange={(e) =>
-              navigate(e.value === "planner" ? "/my-team/planner" : "/my-team")
-            }
+            value={tab}
+            onValueChange={(e) => navigate(TAB_PATHS[e.value as MyTeamTab])}
           >
             <Tabs.List>
               <Tabs.Trigger value="squad">Squad</Tabs.Trigger>
               <Tabs.Trigger value="planner">Planner</Tabs.Trigger>
+              <Tabs.Trigger value="charts">Charts</Tabs.Trigger>
             </Tabs.List>
           </Tabs.Root>
 
@@ -161,12 +175,19 @@ export function MyTeamView() {
             </Text>
           )}
 
-          {marked === null || transfers === null ? (
+          {marked === null || transfers === null || allPlayers === null ? (
             <Spinner size="lg" colorPalette="glaucous" alignSelf="center" />
-          ) : isPlanner ? (
+          ) : tab === "planner" ? (
             <SquadPlanner club={myClub} players={marked.squad} />
           ) : marked.imported.length === 0 ? (
             <Text color="fg.muted">{myClub} is not in the current data.</Text>
+          ) : tab === "charts" ? (
+            <TeamCharts
+              roster={allPlayers}
+              squad={marked.squad}
+              arriving={transfers.incoming}
+              clubPlayers={marked.imported}
+            />
           ) : (
             <SquadTable players={[...marked.imported, ...marked.incoming]} transfers={transfers} />
           )}

@@ -106,22 +106,24 @@ export const customSystem = createSystem(defaultConfig, {
             _dark: "{colors.softBlush.300}",
           },
         },
-        "chart.squad": {
-          value: {
-            base: "{colors.glaucous.600}",
-            _dark: "{colors.glaucous.500}",
+        chart: {
+          squad: {
+            value: {
+              base: "{colors.glaucous.600}",
+              _dark: "{colors.glaucous.500}",
+            },
           },
-        },
-        "chart.arriving": {
-          value: {
-            base: "{colors.thistle.600}",
-            _dark: "{colors.thistle.500}",
+          arriving: {
+            value: {
+              base: "{colors.thistle.600}",
+              _dark: "{colors.thistle.500}",
+            },
           },
-        },
-        "chart.league": {
-          value: {
-            base: "{colors.carbonBlack.300}",
-            _dark: "{colors.carbonBlack.500}",
+          league: {
+            value: {
+              base: "{colors.carbonBlack.300}",
+              _dark: "{colors.carbonBlack.400}",
+            },
           },
         },
       },
