@@ -28,7 +28,7 @@ involved) against **ratio** (how often he succeeds).
 |---|---|---|
 | Home | `/my-team/charts`, third tab of `MyTeamView` | Inherits the club gate; a reload or bookmark lands on the tab |
 | Backdrop | The user's league, filtered by position | League context says good or bad; positions stop centre-backs swamping an aerial chart |
-| Position filter | Multi-select of the scouting roles, union | Reuses role detection and custom positions; "wing-backs and wingers" = Fullback + Winger |
+| Position filter | Multi-select of the scouting roles, union; DM and CM are one toggle | Reuses role detection and custom positions; "wing-backs and wingers" = Fullback + Winger. `DefensiveMidfielder.isRole` and `CentralMidfielder.isRole` are identical, so two toggles would do the same thing |
 | Rendering | Own SVG, behind a model/renderer boundary | Two chart types with custom guides; no dependency; the boundary lets a library replace the renderer later |
 | Charts | Config entries, not components | A new question is one entry; the base for a free axis picker later |
 | State | View state only, nothing stored | No schema change; defaults are the chart's own |
@@ -69,8 +69,10 @@ scale the parser already stores.
 | `headerPct` | `HdrPercentage` | `AerAPer90` is 0 |
 | `tacklesAttempted` | `TckPer90` | source null |
 | `tacklePct` | `TckR` | `TckPer90` null or 0 |
-| `duelsAttempted` | `AerAPer90 + TckPer90` (null tackles count as 0) | — |
+| `duelsAttempted` | `AerAPer90 + TckPer90` | — |
 | `duelPct` | `(HdrsWPer90 + TckPer90 × TckR / 100) / duelsAttempted × 100` | `duelsAttempted` is 0 |
+
+In both duel metrics a null `TckPer90` counts as 0 (aerial duels only).
 | `progressivePasses` | `PrPassesPer90` | source null |
 | `dribbles` | `DrbPer90` | — |
 | `pressuresAttempted` | `PresAPer90` | — |
@@ -95,30 +97,47 @@ interface ScatterView {
 interface ScatterChartDef {
   kind: "scatter";
   id: string; question: string; caption?: string;
-  defaultRoles: RoleKey[];
+  defaultRoles: ChartRole[];
   views: ScatterView[];            // first is the default
 }
 
 interface BarChartDef {
   kind: "bar";
   id: string; question: string; caption?: string;
-  defaultRoles: RoleKey[];
+  defaultRoles: ChartRole[];
   metric: MetricId;
 }
 ```
 
-`RoleKey` is a `ROLE_CONFIG` key other than `GK`. The eight charts:
+### Positions — `src/charts/positions.ts`
+
+```ts
+type ChartRole = "CD" | "FB" | "MID" | "AM" | "W" | "ST";
+```
+
+Each maps to a label and a role class: `CD` Central defender
+(`CentralDefender`), `FB` Full-back / wing-back (`Fullback`), `MID` Defensive /
+central mid (`CentralMidfielder`, whose detection is the same as
+`DefensiveMidfielder`'s), `AM` Attacking mid (`AttackingMidfielder`), `W`
+Winger (`Winger`), `ST` Striker (`Striker`). The overlaps the role classes
+already have stay: an `M (C)` player matches both `MID` and `AM`. Goalkeepers
+are not offered.
+
+The eight charts:
 
 | id | Question | x | y | Guide | Default roles |
 |---|---|---|---|---|---|
-| `creation` | Who creates the most? | `chancesCreated` | `xA` | medians: Main creators · Few, good chances · Volume, low quality · Not creating | CM, AM, W, ST |
+| `creation` | Who creates the most? | `chancesCreated` | `xA` | medians: Main creators · Few, good chances · Volume, low quality · Not creating | AM, W, ST |
 | `creator-scorer` | Creator or scorer? | `xA` | `npxG` | medians: Does both · Scorer · Creator · Neither | AM, W, ST |
 | `shooting` | Who shoots best? | `shotsOnTarget` | `conversion` | medians: Shoots often and scores · Clinical, few shots · Volume, wasteful · Rarely threatens | AM, W, ST |
-| `ball-winning` | Who wins the ball? | bar: `possessionWon` | — | league median and 75th percentile marks | CD, FB, DM, CM |
-| `duels` | Who wins physical duels? | views below | | medians: Dominant · Efficient, rarely involved · Busy, loses many · Rarely wins | CD, FB, DM, CM, ST |
-| `progression` | Who moves the ball forward? | `progressivePasses` | `dribbles` | medians: Passes and carries · Carrier · Passer · Low progression | FB, DM, CM, AM |
-| `pressing` | Who presses? | `pressuresAttempted` | `pressurePct` | medians: Busy and effective · Picks moments · Busy, wasteful · Passive | DM, CM, AM, W, ST |
-| `recycler-progressor` | Recycler or progressor? | `progressivePasses` | `passPct` | trend line; x ends: Recycler · Progressor | CD, DM, CM |
+| `ball-winning` | Who wins the ball? | bar: `possessionWon` | — | league median and 75th percentile marks | CD, FB, MID |
+| `duels` | Who wins physical duels? | views below | | medians: Dominant · Efficient, rarely involved · Busy, loses many · Rarely wins | CD, FB, MID, ST |
+| `progression` | Who moves the ball forward? | `progressivePasses` | `dribbles` | medians: Passes and dribbles · Dribbler · Passer · Low progression | FB, MID, AM |
+| `pressing` | Who presses? | `pressuresAttempted` | `pressurePct` | medians: Busy and effective · Picks moments · Busy, wasteful · Passive | MID, AM, W, ST |
+| `recycler-progressor` | Recycler or progressor? | `progressivePasses` | `passPct` | trend line; x ends: Recycler · Progressor | CD, MID |
+
+`AM` already covers `M (C)`, so the attacking charts reach central midfielders
+without `MID`.
 
 Quadrant labels are listed top-right, top-left, bottom-right, bottom-left.
 `duels` has three views, sharing its quadrant labels: **All duels**
@@ -143,7 +162,7 @@ interface ChartInputs {
   squad: Player[];              // the marked squad, see Which players
   arriving: Set<number>;        // uids of squad members marked arriving
   league: string | null;        // the club's Division
-  roles: RoleKey[];
+  roles: ChartRole[];
 }
 ```
 
@@ -156,6 +175,7 @@ interface ScatterPoint {
   group: "squad" | "league";
   smallSample: boolean;         // squad, under 900 minutes
   arriving: boolean;
+  offScale: boolean;            // outside the domain; drawn clamped to its edge
   xPercentile: number | null; yPercentile: number | null;
   residual: number | null;      // trend guide only: y − fitted y
 }
@@ -177,7 +197,7 @@ interface BarRow {
 }
 
 interface BarModel {
-  metric: AxisInfo;
+  metric: AxisInfo;             // domain always starts at 0
   rows: BarRow[];               // squad only, highest first
   median: number | null; p75: number | null;
   missing: number;
@@ -202,16 +222,26 @@ Rules:
 - **League points**: cohort members not in the squad.
 - **Guides need 5 cohort players** (`MIN_COHORT`). Below that: no medians, no
   trend, no percentiles, no bar marks; notice "Too few league players with 900+
-  minutes in these positions to draw a reference." The trend line also needs a
-  non-zero x variance.
+  minutes in these positions to draw a reference yet — minutes build up
+  through the season." The trend line also needs a non-zero x variance.
+- **Quantiles** (medians, the bars' 75th percentile): linear interpolation
+  between closest ranks (R type 7) over the sorted cohort values, one helper
+  for all of them.
 - **Trend**: ordinary least squares of y on x over the cohort. `residual` is in
-  the y metric's unit.
-- **Percentile**: `getPercentile` from `src/utils/utils.ts` against the
-  cohort's values on that axis.
-- **Domain**: the extent of every plotted value, padded by 5% of the span on
-  each side, never below 0. A zero span widens to ±1.
+  the y metric's unit — percentage points for `passPct`.
+- **Percentile**: each axis's cohort values are sorted once per model;
+  `getPercentileFromSorted` from `src/utils/utils.ts` scores every point.
+- **Scatter domain**: the extent of the cohort and of squad points with 900+
+  minutes, padded by 5% of the span on each side, never below 0 and, for a
+  `pct` axis, never above 100. A zero span widens by 1 each side (still
+  clamped). Small-sample points never stretch it: one outside is `offScale`
+  and drawn clamped to the edge. With no such points at all, the domain comes
+  from whatever is plotted.
+- **Bar domain**: `[0, max(every row value, p75) × 1.05]`, `[0, 1]` when that
+  is 0.
 - **Labels**: squad points carry `label` = the last word of the name, which is
-  how the game itself abbreviates on its pitch views.
+  how the game itself abbreviates on its pitch views. When two plotted squad
+  points share it, both become initial + last word ("B. Silva").
 - **No league** (`league` null or empty): no cohort; the squad is still
   plotted; notice "Your club has no division in this import, so there is no
   league to compare with."
@@ -230,7 +260,9 @@ Inside them:
 - Colours are theme CSS variables (`var(--chakra-colors-…)`), so dark mode
   follows the semantic tokens. League dots: small, muted, translucent. Squad
   dots: larger, `glaucous`, with a name label. Small sample: hollow ring.
-  Arriving: `thistle` with a dashed ring.
+  Arriving: `thistle` with a dashed ring; arriving and small sample: hollow
+  dashed `thistle` ring. Off-scale: drawn on the edge with a small outward
+  tick. Small-sample bars are outlined, not filled; arriving bars `thistle`.
 - Medians are dashed lines with the quadrant names in the plot's corners;
   the trend is a solid line clipped to the domain, with the x-end names under
   the axis.
@@ -239,8 +271,11 @@ Inside them:
   fits, the label keeps its first spot.
 - **Tooltip** (an HTML layer over the SVG, on hover and focus): name, club,
   minutes; each axis value with its percentile ("xA/90 0.31 · 82nd"); the
-  residual when present ("+3.1 pass % over expected"); "Small sample" or
-  "Arriving — stats from {division}" when flagged.
+  residual when present ("+3.1 pts pass % over expected"); "Small sample" or
+  "Arriving — stats from {division}" when flagged. The lines come from
+  `pointDetails(point, model)` / `barDetails(row, model)` in
+  `src/charts/format.ts`, which returns plain strings, so a library renderer
+  reuses them instead of re-deriving the wording.
 - **Click** on any dot or bar calls `onSelect(uid)`; the view navigates to
   `/players/:uid`. Squad dots and bars are focusable buttons
   (`role="button"`, Enter/Space); league dots are clickable but not in the tab
@@ -252,16 +287,24 @@ Inside them:
 with the median and the 75th percentile as vertical marks across all bars and
 a legend for them.
 
-### The view — `src/components/charts/TeamCharts.tsx`
+### The view — `src/components/team-charts/`
 
-Rendered by `MyTeamView` on `/my-team/charts`, handed the club, the marked
-squad and the arriving uids — the same values the other two tabs receive. It
-reads the roster itself through `useRoster()` for the league backdrop (already
-loaded by the shell). A grid of cards, one column, two on wide screens. Each
-card holds the question, a variant switch when the chart has several views,
-the role toggles (seven buttons, `aria-pressed`), the chart, the caption, the
-notice and "N of your players have no data for this chart" when `missing > 0`.
-Each card memoises its model on roster, squad, league, roles and view.
+`TeamCharts.tsx` (the page) and `ChartCard.tsx` (one card), in their own
+folder so the renderers stay free of app knowledge.
+
+- **Route**: `App.tsx` gains `my-team/charts` → `MyTeamView`. The shell's
+  `isPlanner` boolean becomes a tab value derived from the path (`squad` /
+  `planner` / `charts`), and the tab switch navigates to `/my-team`,
+  `/my-team/planner` or `/my-team/charts`.
+- **Width**: a data-heavy view, so the container is full width, like the
+  planner. Cards sit in a grid of `repeat(auto-fill, minmax(520px, 1fr))`.
+- `TeamCharts` is handed the club, the marked squad and the arriving uids —
+  the values the other two tabs already receive — and reads the roster through
+  `useRoster()` for the backdrop (already loaded by the shell).
+- Each card: the question, a variant switch when the chart has several views,
+  the six role toggles (`aria-pressed`), the chart, the caption, the notice,
+  and "N of your players have no data for this chart" when `missing > 0`. It
+  memoises its model on roster, squad, arriving, league, roles and view.
 
 ## Which players
 
@@ -295,7 +338,10 @@ test mutation-checked. Throw-away tests are used while building and deleted.
 
 Pinned:
 
-1. On `/my-team/charts`, a squad player's dot is labelled with his name and
-   clicking it opens his profile.
-2. Selecting Winger + Striker on a chart plots every player matching either
-   role exactly once, and nobody else (read through `data-uid`).
+1. On `/my-team/charts`, a squad player's dot carries his label and clicking
+   it opens his profile.
+2. On `creator-scorer`, selecting Winger + Striker plots every player matching
+   either role exactly once, and nobody else (read through `data-uid`). The
+   seed includes a winger-striker (both roles), a midfielder (neither), a
+   striker in another league and one under 900 minutes, none of whom but the
+   first may appear.
