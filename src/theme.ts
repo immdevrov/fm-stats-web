@@ -82,28 +82,32 @@ export const customSystem = createSystem(defaultConfig, {
     },
     semanticTokens: {
       colors: {
-        "bg.canvas": {
-          value: {
-            base: "{colors.carbonBlack.50}",
-            _dark: "{colors.carbonBlack.900}",
+        bg: {
+          canvas: {
+            value: {
+              base: "{colors.carbonBlack.50}",
+              _dark: "{colors.carbonBlack.900}",
+            },
           },
         },
-        "fg.default": {
-          value: {
-            base: "{colors.carbonBlack.900}",
-            _dark: "{colors.softBlush.100}",
+        fg: {
+          default: {
+            value: {
+              base: "{colors.carbonBlack.900}",
+              _dark: "{colors.softBlush.100}",
+            },
           },
-        },
-        "fg.emphasized": {
-          value: {
-            base: "{colors.carbonBlack.950}",
-            _dark: "{colors.softBlush.50}",
+          emphasized: {
+            value: {
+              base: "{colors.carbonBlack.950}",
+              _dark: "{colors.softBlush.50}",
+            },
           },
-        },
-        "fg.muted": {
-          value: {
-            base: "{colors.softBlush.700}",
-            _dark: "{colors.softBlush.300}",
+          muted: {
+            value: {
+              _light: "{colors.softBlush.900}",
+              _dark: "{colors.softBlush.700}",
+            },
           },
         },
         chart: {

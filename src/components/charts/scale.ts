@@ -4,7 +4,7 @@ export const COLORS = {
   league: "var(--chakra-colors-chart-league)",
   grid: "var(--chakra-colors-border)",
   muted: "var(--chakra-colors-fg-muted)",
-  text: "var(--chakra-colors-fg)",
+  text: "var(--chakra-colors-fg-default)",
   surface: "var(--chakra-colors-bg-panel)",
 };
 

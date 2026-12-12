@@ -67,6 +67,8 @@ GK (Goalkeeper), D (Defender), WB (Wing Back), DM (Defensive Midfielder), M (Mid
 - Semantic tokens: `fg.default`, `fg.emphasized`, `fg.muted`, `bg.canvas`, `bg.subtle`, `bg.muted`
 - Custom palettes: `carbonBlack`, `glaucous`, `thistle`, `spicyPaprika`, `softBlush`
 - Dark mode via `_dark` variants in semantic tokens
+- **Semantic tokens must be nested** (`fg: { muted: {...} }`), never flat dotted keys (`"fg.muted"`): a flat key becomes `--chakra-colors-fg\.muted`, which nothing reads, so the override silently does nothing. An override of one of Chakra's own tokens uses `_light`, not `base`, because Chakra defines those with `_light` and that condition outranks `base` after the merge.
+- `fg.muted` is softBlush.900 / 700 rather than the palette's lighter steps: those fall below 4.5:1 contrast for text.
 - **Page width**: the `Container` recipe is full-width and left-aligned (no gap after the sidebar). Data-heavy views fill the screen; narrow-content views cap with a v3 size token (`4xl`, `5xl`, `7xl`). v2's `container.lg`/`container.xl` don't exist in v3 and are silently ignored.
 
 ## Scouting View
@@ -142,7 +144,7 @@ Route: `/my-team/charts`, the third tab of `/my-team`. Question cards ("Who crea
 - **Tooltips derive from the live model**: renderers keep only the hovered/focused uid, so a tooltip never outlives its point; squad points and bars show a `:focus-visible` ring.
 - **Positions**: `src/charts/positions.ts`, a union multi-select over the role classes. DM and CM are one toggle because `DefensiveMidfielder.isRole` and `CentralMidfielder.isRole` are identical.
 - **Nothing is stored**: role picks and the duel view are card state, reset to the chart's defaults on reload.
-- **Colours**: `chart.squad` / `chart.arriving` / `chart.league` semantic tokens, nested in `theme.ts` so they resolve to `--chakra-colors-chart-*`. A flat dotted key (`"chart.squad"`) would produce `--chakra-colors-chart\.squad` instead.
+- **Colours**: `chart.squad` / `chart.arriving` / `chart.league` semantic tokens; renderers read them as `--chakra-colors-chart-*` CSS variables.
 
 ## Historic Snapshots
 
