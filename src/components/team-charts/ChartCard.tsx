@@ -1,7 +1,7 @@
 import { Box, Button, Heading, HStack, Text, VStack } from "@chakra-ui/react";
 import { useMemo, useState } from "react";
 import type { ChartDef } from "../../charts/catalogue";
-import { buildBarModel, buildScatterModel, NOTICE_NO_ROLES } from "../../charts/model";
+import { buildBarModel, buildScatterModel } from "../../charts/model";
 import { CHART_ROLES, type ChartRole } from "../../charts/positions";
 import type { Player } from "../../types/types";
 import { RankedBars } from "../charts/RankedBars";
@@ -43,7 +43,7 @@ export function ChartCard({ def, roster, squad, arriving, league, onSelect }: Ch
         </Heading>
 
         {views.length > 1 && (
-          <HStack gap={1.5}>
+          <HStack gap={1.5} role="group" aria-label="View">
             {views.map((v) => (
               <Button
                 key={v.id}
@@ -59,7 +59,7 @@ export function ChartCard({ def, roster, squad, arriving, league, onSelect }: Ch
           </HStack>
         )}
 
-        <HStack gap={1.5} flexWrap="wrap">
+        <HStack gap={1.5} flexWrap="wrap" role="group" aria-label="Positions">
           {CHART_ROLES.map((r) => {
             const on = roles.includes(r.key);
             return (
@@ -83,7 +83,7 @@ export function ChartCard({ def, roster, squad, arriving, league, onSelect }: Ch
           </Text>
         )}
 
-        {notice !== NOTICE_NO_ROLES &&
+        {roles.length > 0 &&
           (model.kind === "scatter" ? (
             <ScatterPlot model={model.model} onSelect={onSelect} />
           ) : (

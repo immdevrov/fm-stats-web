@@ -8,6 +8,11 @@ export const COLORS = {
   surface: "var(--chakra-colors-bg-panel)",
 };
 
+export const FOCUS_RING_CSS = {
+  "& [data-focus-ring]": { opacity: 0 },
+  "& g:focus-visible [data-focus-ring]": { opacity: 1 },
+};
+
 export function linearScale(domain: [number, number], range: [number, number]) {
   const [d0, d1] = domain;
   const [r0, r1] = range;
