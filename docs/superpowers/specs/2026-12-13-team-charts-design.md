@@ -192,7 +192,8 @@ interface ScatterModel {
 }
 
 interface BarRow {
-  uid: number; name: string; value: number; percentile: number | null;
+  uid: number; name: string; club: string; division: string; mins: number;
+  value: number; percentile: number | null;
   smallSample: boolean; arriving: boolean;
 }
 
@@ -267,12 +268,13 @@ Inside them:
   the trend is a solid line clipped to the domain, with the x-end names under
   the axis.
 - **Labels avoid each other**: a greedy pass tries right, left, above, below
-  each squad dot and takes the first box that overlaps no placed label; if none
-  fits, the label keeps its first spot.
+  each squad dot and takes the first box that overlaps no placed label and
+  stays inside the plot; if none fits, the first that stays inside.
 - **Tooltip** (an HTML layer over the SVG, on hover and focus): name, club,
-  minutes; each axis value with its percentile ("xA/90 0.31 · 82nd"); the
-  residual when present ("+3.1 pts pass % over expected"); "Small sample" or
-  "Arriving — stats from {division}" when flagged. The lines come from
+  minutes; each axis value with its percentile ("xA/90 0.31 · 82nd",
+  "Pass completion 84.0% · 61st"); the residual when present ("Pass completion
+  +3.1 pts over expected"); "Small sample (under 900 min)" or "Arriving — stats
+  from {division}" when flagged. The lines come from
   `pointDetails(point, model)` / `barDetails(row, model)` in
   `src/charts/format.ts`, which returns plain strings, so a library renderer
   reuses them instead of re-deriving the wording.

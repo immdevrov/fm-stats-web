@@ -101,7 +101,7 @@ The user nominates one club as their own. Route: `/my-team`.
 - **Storage**: the club name in the `settings` store under key `myClub`, reached only through `db.getMyClub()` / `db.setMyClub()`. Living outside the snapshot stores means `clearAllSnapshots()` cannot touch it, so the choice survives a *Same save* re-import; a *New save* import clears it explicitly.
 - **State**: `MyTeamProvider` (`src/contexts/MyTeamContext.tsx`), mounted in `Layout`. `useMyTeam()` returns `myClub`, `isLoaded`, `setMyClub`, `clearMyClub`. Every consumer that renders based on `myClub` (the "Set as My Team" control on a team profile, the `/my-team` squad branch) gates on `isLoaded` first, so it never shows a default "no club" state before the initial read resolves. A club the user sets or clears while that read is still in flight is never overwritten by it landing late.
 - **Set from**: the `/my-team` picker, or "Set as My Team" on a team profile.
-- **Tabs**: `MyTeamView` is a shell. It owns the club gate — loading, no club, club absent from the current import — in one place and renders either `SquadTable` (`/my-team`) or `SquadPlanner` (`/my-team/planner`), each handed a club known to exist. The two tabs are two routes so a reload and a bookmark land where the user left off.
+- **Tabs**: `MyTeamView` is a shell. It owns the club gate — loading, no club, club absent from the current import — in one place and renders `SquadTable` (`/my-team`), `SquadPlanner` (`/my-team/planner`) or `TeamCharts` (`/my-team/charts`), each handed a club known to exist. The tabs are routes so a reload and a bookmark land where the user left off.
 - **Squad table**: `SquadTable` (`src/components/SquadTable.tsx`) is shared by `/my-team` and `/teams/:teamName`; it takes only `players` and reads each row's own club from `Player.Club`.
 - `/my-team`'s club picker also loads the full club list (`useRoster()`) to populate its `SearchableSelect`. That load is independent of `MyTeamProvider`'s `isLoaded` and only blocks the picker branch, not a returning user's squad view.
 - A club missing from the current import is kept, not cleared; the view says so.
@@ -130,6 +130,18 @@ shortlist onto a formation as one ranked depth stack per slot.
 - **Three ways to leave.** A placed player is no longer in the squad if he is absent from the import entirely (retired, or outside its range), if he is still in it at another club and on no list, or if he is marked *leaving* (see Transfer marks). The second case is exact rather than a guess: a player can only reach the board through the candidate picker or the side panel, both of whose pools are the squad plus everything shortlisted, so at-another-club-and-unlisted means he was yours and left. All keep their slot and rank, all dim, and all are counted in the toolbar with a "Remove missing" action; a shortlisted player at another club is a deliberate transfer target and is left alone. The departed carry a marker naming their new club, or "Marked as leaving".
 - **Presence has one definition.** `presentUids` (`SquadPlanner`) is the marked squad plus everything listed and not marked leaving. The toolbar count, *Remove missing* and the card's departed marker all read it; the card never re-derives departure on its own.
 - **Orphans render from the `name`/`club` snapshot** stored on the placement, which is refreshed from the newest import — so the plan records where a player is now, not where he was when placed.
+
+## Team charts
+
+Route: `/my-team/charts`, the third tab of `/my-team`. Question cards ("Who creates the most?", "Recycler or progressor?") plotting the squad against the user's league. Spec: `docs/superpowers/specs/2026-12-13-team-charts-design.md`.
+
+- **Four layers**: metric registry (`src/charts/metrics.ts`) → chart catalogue (`catalogue.ts`) → pure model builders (`model.ts`, `buildScatterModel` / `buildBarModel`) → renderers (`src/components/charts/ScatterPlot`, `RankedBars`). Tooltip and label wording lives in `src/charts/format.ts`.
+- **The swap boundary**: renderers take only a model and `onSelect(uid)` and know nothing about players, roles or leagues. Moving to a charting library means rewriting those two components against the same model types; nothing else changes. Keep football logic out of them.
+- **Adding a chart** is one catalogue entry; a new stat is one registry entry (`get(player)` returns `null` when the value is meaningless, e.g. a ratio with no attempts).
+- **Cohort**: players in the club's division (`leagueOf`) matching any selected position with 900+ minutes and a value on both axes. It alone sets medians, the trend line, percentiles and bar marks, and needs `MIN_COHORT` (5) players. The squad (the marked squad on the newest snapshot) is overlaid and scored against it but never joins it; squad players under 900 minutes are hollow and never stretch the axes.
+- **Positions**: `src/charts/positions.ts`, a union multi-select over the role classes. DM and CM are one toggle because `DefensiveMidfielder.isRole` and `CentralMidfielder.isRole` are identical.
+- **Nothing is stored**: role picks and the duel view are card state, reset to the chart's defaults on reload.
+- **Colours**: `chart.squad` / `chart.arriving` / `chart.league` semantic tokens, nested in `theme.ts` so they resolve to `--chakra-colors-chart-*`. A flat dotted key (`"chart.squad"`) would produce `--chakra-colors-chart\.squad` instead.
 
 ## Historic Snapshots
 
