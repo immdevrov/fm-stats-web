@@ -129,6 +129,20 @@ export const customSystem = createSystem(defaultConfig, {
               _dark: "{colors.carbonBlack.400}",
             },
           },
+          zone: {
+            good: {
+              value: {
+                base: "{colors.green.500}",
+                _dark: "{colors.green.400}",
+              },
+            },
+            weak: {
+              value: {
+                base: "{colors.spicyPaprika.500}",
+                _dark: "{colors.spicyPaprika.400}",
+              },
+            },
+          },
         },
       },
     },

@@ -138,13 +138,16 @@ shortlist onto a formation as one ranked depth stack per slot.
 Route: `/my-team/charts`, the third tab of `/my-team`. Question cards ("Who creates the most?", "Recycler or progressor?") plotting the squad against the user's league. Spec: `docs/superpowers/specs/2026-12-13-team-charts-design.md`.
 
 - **Four layers**: metric registry (`src/charts/metrics.ts`) → chart catalogue (`catalogue.ts`) → pure model builders (`model.ts`, `buildScatterModel` / `buildBarModel`) → renderers (`src/components/charts/ScatterPlot`, `RankedBars`). Tooltip and label wording lives in `src/charts/format.ts`.
-- **The swap boundary**: renderers take only a model and `onSelect(uid)` and know nothing about players, roles or leagues. Moving to a charting library means rewriting those two components against the same model types; nothing else changes. Keep football logic out of them.
+- **The swap boundary**: renderers take only a model, `onSelect(uid)` and (scatter) an optional `height`, and know nothing about players, roles or leagues. Moving to a charting library means rewriting those two components against the same model types; nothing else changes. Keep football logic out of them.
 - **Adding a chart** is one catalogue entry; a new stat is one registry entry (`get(player)` returns `null` when the value is meaningless, e.g. a ratio with no attempts).
 - **Cohort**: players in the club's division (`leagueOf`) matching any selected position with 900+ minutes and a value on every metric the chart uses. It alone sets medians, the trend line, percentiles and bar marks, and needs `MIN_COHORT` (5) players. The squad (the marked squad on the newest snapshot) is overlaid and scored against it but never joins it; squad players under 900 minutes are hollow and, on a scatter, never stretch the axes.
 - **Tooltips derive from the live model**: renderers keep only the hovered/focused uid, so a tooltip never outlives its point; squad points and bars show a `:focus-visible` ring.
 - **Positions**: `src/charts/positions.ts`, a union multi-select over the role classes. DM and CM are one toggle because `DefensiveMidfielder.isRole` and `CentralMidfielder.isRole` are identical.
-- **Nothing is stored**: role picks and the duel view are card state, reset to the chart's defaults on reload.
-- **Colours**: `chart.squad` / `chart.arriving` / `chart.league` semantic tokens; renderers read them as `--chakra-colors-chart-*` CSS variables.
+- **Nothing is stored**: role picks, the duel view and hidden legend entries are card state, reset to the chart's defaults on reload.
+- **Hiding is display-only**: the legend's *League* and *Under 900 min* entries are toggles (`ChartCard` filters the model before the renderer sees it). Medians, trend, zones, percentiles and the axes still come from the full model, so nothing moves when a toggle flips.
+- **Enlarge**: the expand button opens a dialog rendering the same `ChartBody` from the card's one set of state, so a change made in either shows in both. The scatter fills the dialog via its `height` prop; bars keep their row-based height.
+- **Zones**: on a median chart top-right is tinted `chart.zone.good` and bottom-left `chart.zone.weak`; the mixed corners stay neutral. On the trend chart, above the line is good and below weak. Derived from the guide, not the catalogue — every median chart's top-right is "high on both".
+- **Colours**: `chart.squad` / `chart.arriving` / `chart.league` / `chart.zone.good` / `chart.zone.weak` semantic tokens; renderers read them as `--chakra-colors-chart-*` CSS variables.
 
 ## Historic Snapshots
 

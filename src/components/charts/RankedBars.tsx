@@ -1,11 +1,10 @@
-import { Box, Text, VStack } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import { useState, type KeyboardEvent } from "react";
 import { axisTitle, barDetails, formatValue } from "../../charts/format";
 import type { BarModel, BarRow } from "../../charts/model";
-import { ChartLegend, type LegendMark } from "./ChartLegend";
 import { ChartTooltip, type TooltipState } from "./ChartTooltip";
 import { COLORS, FOCUS_RING_CSS, linearScale, niceTicks } from "./scale";
-import { useElementWidth } from "./useElementWidth";
+import { useElementSize } from "./useElementSize";
 
 const ROW = 22;
 const BAR = 18;
@@ -19,7 +18,7 @@ interface RankedBarsProps {
 }
 
 export function RankedBars({ model, onSelect }: RankedBarsProps) {
-  const [ref, width] = useElementWidth<HTMLDivElement>();
+  const [ref, { width }] = useElementSize<HTMLDivElement>();
   const [activeUid, setActiveUid] = useState<number | null>(null);
   const height = MARGIN.top + model.rows.length * ROW + MARGIN.bottom;
 
@@ -31,26 +30,19 @@ export function RankedBars({ model, onSelect }: RankedBarsProps) {
     );
   }
 
-  const marks: LegendMark[] = ["squad"];
-  if (model.rows.some((r) => r.smallSample)) marks.push("small");
-  if (model.rows.some((r) => r.arriving)) marks.push("arriving");
-
   return (
-    <VStack align="stretch" gap={2}>
-      <ChartLegend marks={marks} />
-      <Box ref={ref} position="relative" h={`${height}px`} css={FOCUS_RING_CSS}>
-        {width > 0 && (
-          <Bars
-            model={model}
-            width={width}
-            height={height}
-            activeUid={activeUid}
-            onSelect={onSelect}
-            onActive={setActiveUid}
-          />
-        )}
-      </Box>
-    </VStack>
+    <Box ref={ref} position="relative" h={`${height}px`} css={FOCUS_RING_CSS}>
+      {width > 0 && (
+        <Bars
+          model={model}
+          width={width}
+          height={height}
+          activeUid={activeUid}
+          onSelect={onSelect}
+          onActive={setActiveUid}
+        />
+      )}
+    </Box>
   );
 }
 

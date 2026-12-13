@@ -1,71 +1,64 @@
-import { Box, VStack } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import { useId, useState, type KeyboardEvent } from "react";
 import type { Corner } from "../../charts/catalogue";
 import { axisTitle, formatValue, pointDetails } from "../../charts/format";
 import type { ScatterModel, ScatterPoint } from "../../charts/model";
-import { ChartLegend, type LegendMark } from "./ChartLegend";
 import { ChartTooltip, type TooltipState } from "./ChartTooltip";
 import { placeLabels } from "./placeLabels";
 import { clamp, COLORS, FOCUS_RING_CSS, linearScale, niceTicks } from "./scale";
-import { useElementWidth } from "./useElementWidth";
+import { useElementSize } from "./useElementSize";
 
-const HEIGHT = 380;
+const DEFAULT_HEIGHT = 380;
 const MARGIN = { top: 20, right: 20, bottom: 48, left: 56 };
 const FONT = 11;
 
 interface ScatterPlotProps {
   model: ScatterModel;
+  height?: number;
   onSelect(uid: number): void;
 }
 
-export function ScatterPlot({ model, onSelect }: ScatterPlotProps) {
-  const [ref, width] = useElementWidth<HTMLDivElement>();
+export function ScatterPlot({ model, height = DEFAULT_HEIGHT, onSelect }: ScatterPlotProps) {
+  const [ref, { width }] = useElementSize<HTMLDivElement>();
   const [activeUid, setActiveUid] = useState<number | null>(null);
   const clipId = `clip${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
-  const marks: LegendMark[] = [];
-  if (model.points.some((p) => p.group === "squad")) marks.push("squad");
-  if (model.points.some((p) => p.group === "league")) marks.push("league");
-  if (model.points.some((p) => p.smallSample)) marks.push("small");
-  if (model.points.some((p) => p.arriving)) marks.push("arriving");
-
   return (
-    <VStack align="stretch" gap={2}>
-      <ChartLegend marks={marks} />
-      <Box ref={ref} position="relative" h={`${HEIGHT}px`} css={FOCUS_RING_CSS}>
-        {width > 0 && (
-          <Plot
-            model={model}
-            width={width}
-            clipId={clipId}
-            activeUid={activeUid}
-            onSelect={onSelect}
-            onActive={setActiveUid}
-          />
-        )}
-      </Box>
-    </VStack>
+    <Box ref={ref} position="relative" h={`${height}px`} css={FOCUS_RING_CSS}>
+      {width > 0 && (
+        <Plot
+          model={model}
+          width={width}
+          height={height}
+          clipId={clipId}
+          activeUid={activeUid}
+          onSelect={onSelect}
+          onActive={setActiveUid}
+        />
+      )}
+    </Box>
   );
 }
 
 interface PlotProps {
   model: ScatterModel;
   width: number;
+  height: number;
   clipId: string;
   activeUid: number | null;
   onSelect(uid: number): void;
   onActive(uid: number | null): void;
 }
 
-function Plot({ model, width, clipId, activeUid, onSelect, onActive }: PlotProps) {
+function Plot({ model, width, height, clipId, activeUid, onSelect, onActive }: PlotProps) {
   const left = MARGIN.left;
   const right = width - MARGIN.right;
   const top = MARGIN.top;
-  const bottom = HEIGHT - MARGIN.bottom;
+  const bottom = height - MARGIN.bottom;
   const sx = linearScale(model.x.domain, [left, right]);
   const sy = linearScale(model.y.domain, [bottom, top]);
   const xTicks = niceTicks(model.x.domain, Math.max(2, Math.round((right - left) / 90)));
-  const yTicks = niceTicks(model.y.domain, 5);
+  const yTicks = niceTicks(model.y.domain, Math.max(2, Math.round((bottom - top) / 60)));
 
   const position = (p: ScatterPoint) => ({
     cx: sx(clamp(p.x, model.x.domain)),
@@ -117,7 +110,7 @@ function Plot({ model, width, clipId, activeUid, onSelect, onActive }: PlotProps
     <>
       <svg
         width={width}
-        height={HEIGHT}
+        height={height}
         role="group"
         aria-label={`${axisTitle(model.y)} against ${axisTitle(model.x)}`}
         data-chart="scatter"
@@ -128,6 +121,8 @@ function Plot({ model, width, clipId, activeUid, onSelect, onActive }: PlotProps
             <rect x={left} y={top} width={right - left} height={bottom - top} />
           </clipPath>
         </defs>
+
+        <Zones model={model} sx={sx} sy={sy} plot={{ left, right, top, bottom }} clipId={clipId} />
 
         {xTicks.values.map((v) => (
           <g key={`x${v}`}>
@@ -146,7 +141,7 @@ function Plot({ model, width, clipId, activeUid, onSelect, onActive }: PlotProps
           </g>
         ))}
 
-        <text x={(left + right) / 2} y={HEIGHT - 8} textAnchor="middle" fontSize={12} fill={COLORS.text}>
+        <text x={(left + right) / 2} y={height - 8} textAnchor="middle" fontSize={12} fill={COLORS.text}>
           {axisTitle(model.x)}
         </text>
         <text
@@ -159,10 +154,10 @@ function Plot({ model, width, clipId, activeUid, onSelect, onActive }: PlotProps
         </text>
         {model.xEnds && (
           <>
-            <text x={left} y={HEIGHT - 8} fontSize={FONT} fill={COLORS.muted}>
+            <text x={left} y={height - 8} fontSize={FONT} fill={COLORS.muted}>
               ← {model.xEnds[0]}
             </text>
-            <text x={right} y={HEIGHT - 8} textAnchor="end" fontSize={FONT} fill={COLORS.muted}>
+            <text x={right} y={height - 8} textAnchor="end" fontSize={FONT} fill={COLORS.muted}>
               {model.xEnds[1]} →
             </text>
           </>
@@ -329,4 +324,54 @@ function OffScaleTick({
       strokeLinecap="round"
     />
   );
+}
+
+const ZONE_OPACITY = 0.09;
+
+interface ZonesProps {
+  model: ScatterModel;
+  sx(value: number): number;
+  sy(value: number): number;
+  plot: { left: number; right: number; top: number; bottom: number };
+  clipId: string;
+}
+
+function Zones({ model, sx, sy, plot, clipId }: ZonesProps) {
+  const { left, right, top, bottom } = plot;
+  const common = { fillOpacity: ZONE_OPACITY, pointerEvents: "none" as const };
+
+  if (model.medians) {
+    const mx = sx(clamp(model.medians.x, model.x.domain));
+    const my = sy(clamp(model.medians.y, model.y.domain));
+    return (
+      <g aria-hidden>
+        <rect data-zone="good" x={mx} y={top} width={right - mx} height={my - top} fill={COLORS.zoneGood} {...common} />
+        <rect data-zone="weak" x={left} y={my} width={mx - left} height={bottom - my} fill={COLORS.zoneWeak} {...common} />
+      </g>
+    );
+  }
+
+  if (model.trend) {
+    const { slope, intercept } = model.trend;
+    const yLeft = sy(intercept + slope * model.x.domain[0]);
+    const yRight = sy(intercept + slope * model.x.domain[1]);
+    return (
+      <g aria-hidden clipPath={`url(#${clipId})`}>
+        <polygon
+          data-zone="good"
+          points={`${left},${top - 10000} ${right},${top - 10000} ${right},${yRight} ${left},${yLeft}`}
+          fill={COLORS.zoneGood}
+          {...common}
+        />
+        <polygon
+          data-zone="weak"
+          points={`${left},${yLeft} ${right},${yRight} ${right},${bottom + 10000} ${left},${bottom + 10000}`}
+          fill={COLORS.zoneWeak}
+          {...common}
+        />
+      </g>
+    );
+  }
+
+  return null;
 }

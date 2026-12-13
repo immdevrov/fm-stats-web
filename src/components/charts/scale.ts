@@ -2,6 +2,8 @@ export const COLORS = {
   squad: "var(--chakra-colors-chart-squad)",
   arriving: "var(--chakra-colors-chart-arriving)",
   league: "var(--chakra-colors-chart-league)",
+  zoneGood: "var(--chakra-colors-chart-zone-good)",
+  zoneWeak: "var(--chakra-colors-chart-zone-weak)",
   grid: "var(--chakra-colors-border)",
   muted: "var(--chakra-colors-fg-muted)",
   text: "var(--chakra-colors-fg-default)",
