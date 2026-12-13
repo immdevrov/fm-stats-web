@@ -248,6 +248,10 @@ function NotesSection({ uid, player }: { uid: number; player?: { Name: string; C
 
 const POSITION_TYPES = ["GK", "D", "WB", "DM", "M", "AM", "ST"] as const;
 const SIDES = ["L", "C", "R"] as const;
+const SIDELESS_TYPES: ReadonlySet<string> = new Set(["GK", "DM"]);
+
+const isCompletePosition = (p: PlayerPosition) =>
+  SIDELESS_TYPES.has(p.type) || (p.side !== undefined && p.side.length > 0);
 
 function PlayerHeader({ player, onPlayerUpdate }: { player: Player; onPlayerUpdate: () => Promise<void> }) {
   const { compareList, addPlayer } = useCompare();
@@ -280,7 +284,7 @@ function PlayerHeader({ player, onPlayerUpdate }: { player: Player; onPlayerUpda
       setEditPositions((prev) => prev.filter((p) => p.type !== type));
     } else {
       const newPos: PlayerPosition = { type: type as PlayerPosition["type"] };
-      if (type !== "GK") {
+      if (!SIDELESS_TYPES.has(type)) {
         newPos.side = [];
       }
       setEditPositions((prev) => [...prev, newPos]);
@@ -301,9 +305,9 @@ function PlayerHeader({ player, onPlayerUpdate }: { player: Player; onPlayerUpda
   };
 
   const handleSavePosition = async () => {
-    const filtered = editPositions.filter(
-      (p) => p.type === "GK" || (p.side && p.side.length > 0)
-    );
+    const filtered = editPositions
+      .filter(isCompletePosition)
+      .map((p) => (SIDELESS_TYPES.has(p.type) ? { type: p.type } : p));
     if (filtered.length === 0) return;
     await db.updatePlayerPosition(player.UID, filtered);
     await onPlayerUpdate();
@@ -315,9 +319,7 @@ function PlayerHeader({ player, onPlayerUpdate }: { player: Player; onPlayerUpda
     await onPlayerUpdate();
   };
 
-  const hasValidSelection = editPositions.some(
-    (p) => p.type === "GK" || (p.side && p.side.length > 0)
-  );
+  const hasValidSelection = editPositions.some(isCompletePosition);
 
   return (
     <Box borderWidth="1px" borderRadius="md" p={2}>
@@ -431,7 +433,7 @@ function PlayerHeader({ player, onPlayerUpdate }: { player: Player; onPlayerUpda
                             <Text fontWeight="medium">{type}</Text>
                           </Checkbox.Label>
                         </Checkbox.Root>
-                        {type !== "GK" && isTypeChecked(type) && (
+                        {!SIDELESS_TYPES.has(type) && isTypeChecked(type) && (
                           <HStack gap={3} ml={6} mt={1}>
                             {SIDES.map((side) => (
                               <Checkbox.Root
@@ -708,7 +710,7 @@ function getPlayerRoles(player: Player): RoleConfig[] {
 }
 
 function ComparisonColumn({ player, allPlayers }: { player: Player; allPlayers: Player[] | null }) {
-  const [selectedRole, setSelectedRole] = useState<string | null>(null);
+  const [pickedRole, setPickedRole] = useState<string | null>(null);
   const [leagueRankings, setLeagueRankings] = useState<LeagueRanking[]>([]);
   const [percentiles, setPercentiles] = useState<StatPercentile[]>([]);
   const [cohortSize, setCohortSize] = useState(0);
@@ -716,6 +718,9 @@ function ComparisonColumn({ player, allPlayers }: { player: Player; allPlayers: 
   const [cohort, setCohort] = useState<Record<string, unknown>[]>([]);
 
   const applicableRoles = useMemo(() => getPlayerRoles(player), [player]);
+  const selectedRole = applicableRoles.some((r) => r.key === pickedRole)
+    ? pickedRole
+    : (applicableRoles[0]?.key ?? null);
 
   useEffect(() => {
     if (allPlayers === null) return;
@@ -723,12 +728,6 @@ function ComparisonColumn({ player, allPlayers }: { player: Player; allPlayers: 
       setLeagueRankings(rankings);
     });
   }, [allPlayers]);
-
-  useEffect(() => {
-    if (applicableRoles.length > 0 && !selectedRole) {
-      setSelectedRole(applicableRoles[0].key); // eslint-disable-line react-hooks/set-state-in-effect
-    }
-  }, [applicableRoles, selectedRole]);
 
   useEffect(() => {
     if (!selectedRole || !allPlayers || !allPlayers.length) return;
@@ -785,7 +784,7 @@ function ComparisonColumn({ player, allPlayers }: { player: Player; allPlayers: 
     <Box flex={1} minW={0} bg="bg.subtle" p={2} borderRadius="md" minH="300px">
       <Tabs.Root
         value={selectedRole ?? undefined}
-        onValueChange={(e) => setSelectedRole(e.value)}
+        onValueChange={(e) => setPickedRole(e.value)}
       >
         <Tabs.List>
           {applicableRoles.map((role) => (
